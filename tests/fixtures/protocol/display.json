@@ -1,0 +1,11 @@
+{
+  "protocol": 1,
+  "request_id": 17,
+  "event": "display",
+  "sequence": 2,
+  "display_id": null,
+  "data": {
+    "text/plain": "42"
+  },
+  "metadata": {}
+}

@@ -1,0 +1,8 @@
+{
+  "protocol": 1,
+  "request_id": 17,
+  "event": "stream",
+  "sequence": 1,
+  "name": "stdout",
+  "text": "starting\n"
+}

@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  compatibility:
+    name: >-
+      ${{ matrix.os }} / Neovim ${{ matrix.neovim }} /
+      Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            neovim: v0.10.4
+            python: "3.10"
+            ipython: "ipython>=8,<9"
+          - os: ubuntu-latest
+            neovim: v0.11.5
+            python: "3.12"
+            ipython: "ipython>=8,<10"
+          - os: ubuntu-latest
+            neovim: v0.12.4
+            python: "3.14"
+            ipython: "ipython>=9,<10"
+          - os: macos-latest
+            neovim: v0.10.4
+            python: "3.10"
+            ipython: "ipython>=8,<9"
+          - os: macos-latest
+            neovim: v0.11.5
+            python: "3.12"
+            ipython: "ipython>=8,<10"
+          - os: macos-latest
+            neovim: v0.12.4
+            python: "3.14"
+            ipython: "ipython>=9,<10"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+
+      - uses: rhysd/action-setup-vim@v1
+        with:
+          version: ${{ matrix.neovim }}
+          neovim: true
+
+      - name: Install Python test dependencies
+        run: >-
+          python -m pip install pytest pytest-asyncio
+          "${{ matrix.ipython }}"
+
+      - name: Show compatibility versions
+        run: |
+          nvim --version | head -n 3
+          python --version
+          python -c "import IPython; print(IPython.__version__)"
+
+      - name: Run Lua tests
+        env:
+          PYTHONPATH: ${{ github.workspace }}/python
+        run: >-
+          nvim --headless -u tests/minimal_init.lua -i NONE
+          -c "lua dofile('tests/run_unit.lua')"
+
+      - name: Run Python tests
+        env:
+          PYTHONPATH: ${{ github.workspace }}/python
+        run: python -m pytest -q tests/python
+
+  nix:
+    name: Nix flake
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: DeterminateSystems/nix-installer-action@v20
+      - run: nix flake check --print-build-logs

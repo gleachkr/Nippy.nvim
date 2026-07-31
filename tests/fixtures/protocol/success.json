@@ -1,0 +1,10 @@
+{
+  "protocol": 1,
+  "request_id": 17,
+  "op": "execute",
+  "cell_id": "cell-a72e",
+  "code": "x = 6 * 7\nx",
+  "filename": "/tmp/example.py",
+  "start_line": 14,
+  "store_history": true
+}

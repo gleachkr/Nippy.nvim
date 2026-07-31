@@ -1,0 +1,11 @@
+.direnv/
+.pytest_cache/
+.ruff_cache/
+__pycache__/
+nvim.log
+result
+*.lec
+DESIGN.md
+PROTOCOL.md
+IMPLEMENTATION_PLAN.md
+.nvim.lua

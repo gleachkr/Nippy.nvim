@@ -1,0 +1,453 @@
+*nippy.nvim* *nippy*
+
+=============================================================================
+Nippy                                                          NIPPY REFERENCE
+
+Nippy is a text-first IPython notebook environment for ordinary Python files.
+It recognizes `# %%` cells and displays output with virtual lines. Source
+files remain ordinary `.py` files and are never modified by output rendering.
+
+Nippy requires Neovim 0.10 through 0.12, Python 3.10 through 3.14, and IPython
+8 or 9. Linux and macOS are supported. See |nippy-limitations|.
+
+=============================================================================
+CONTENTS                                                    *nippy-contents*
+
+  1. Installation...............................|nippy-installation|
+  2. Setup......................................|nippy-setup|
+  3. Cells and execution........................|nippy-cells|
+  4. Commands...................................|nippy-commands|
+  5. Lua API....................................|nippy-api|
+  6. Configuration..............................|nippy-configuration|
+  7. Inspection and formatters..................|nippy-formatters|
+  8. Output and stale state.....................|nippy-output|
+  9. Python environments........................|nippy-python|
+ 10. Security...................................|nippy-security|
+ 11. Limitations................................|nippy-limitations|
+
+=============================================================================
+1. Installation                                           *nippy-installation*
+
+Install this repository as a normal Neovim package and call |nippy-setup|.
+For example, with lazy.nvim: >lua
+
+  {
+    "OWNER/nippy.nvim",
+    config = function()
+      require("nippy").setup()
+    end,
+  }
+<
+Replace `OWNER` with the published repository owner.
+
+The flake exports `packages.<system>.nippy-nvim`, the default package, and an
+overlay containing `nippy-nvim`. The Nix package includes this help document
+and the repository-local Python helper. It does not include a Python runtime.
+
+The interpreter selected by Nippy must be able to import IPython: >sh
+
+  python -m pip install ipython
+<
+No Jupyter installation or Neovim Python provider is required.
+
+=============================================================================
+2. Setup                                                   *nippy-setup*
+
+Call setup once from your Neovim configuration: >lua
+
+  require("nippy").setup()
+<
+`setup()` validates all options, creates commands and autocommands, configures
+highlight groups, and attaches matching loaded Python buffers. Attachment
+parses cells but does not start Python or execute code.
+
+Nippy installs no mappings. Suggested mappings: >lua
+
+  local nippy = require("nippy")
+
+  vim.keymap.set("n", "<leader>nr", nippy.run_cell,
+    { desc = "Nippy: run cell" })
+  vim.keymap.set("n", "<leader>nn", nippy.run_cell_advance,
+    { desc = "Nippy: run cell and advance" })
+  vim.keymap.set("n", "<leader>na", nippy.run_all,
+    { desc = "Nippy: run all" })
+  vim.keymap.set("n", "<leader>ni", nippy.interrupt,
+    { desc = "Nippy: interrupt" })
+  vim.keymap.set("n", "<leader>no", nippy.open_output,
+    { desc = "Nippy: open output" })
+  vim.keymap.set("n", "K", function()
+    nippy.inspect(0)
+  end, { desc = "Nippy: inspect" })
+<
+=============================================================================
+3. Cells and execution                                     *nippy-cells*
+
+The default marker accepts spacing variants of `# %%` and optional labels: >
+
+  # %%
+  first = 1
+
+  # %% A useful label
+  first + 1
+<
+Text before the first marker is an implicit cell. Marker lines are not sent to
+Python. Markdown annotations have no special meaning in the MVP.
+
+Each buffer owns one persistent IPython helper. The helper starts lazily when
+an execution or inspection request needs it. One request executes at a time;
+bulk commands queue exact source snapshots in document order.
+
+IPython execution supports persistent names, execution counts, final
+expressions, magics, top-level await, stdout, stderr, displays, and
+exceptions.
+`input()` is rejected because stdin transports protocol requests.
+
+=============================================================================
+4. Commands                                              *nippy-commands*
+
+                                                *:NippyStart*
+:NippyStart             Start this buffer's helper explicitly.
+
+                                                *:NippyStop*
+:NippyStop              Stop the helper. Retained output becomes stale.
+
+                                                *:NippyRestart*
+:NippyRestart           Replace the helper and its live namespace.
+
+                                                *:NippyInterrupt*
+:NippyInterrupt         Send SIGINT to the active request on Unix systems.
+
+                                                *:NippyRunCell*
+:NippyRunCell           Execute the cell containing the cursor.
+
+                                                *:NippyRunCellAdvance*
+:NippyRunCellAdvance    Execute the current cell and move to the next cell.
+
+                                                *:NippyRunAbove*
+:NippyRunAbove          Execute cells strictly above the cursor's cell.
+
+                                                *:NippyRunAll*
+:NippyRunAll            Execute every cell from top to bottom.
+
+                                                *:NippyRestartRunAll*
+:NippyRestartRunAll     Restart the helper, then execute every cell.
+
+                                                *:NippyInspect*
+:NippyInspect [name]    Inspect an identifier or dotted attribute chain. With
+                        no argument, use the chain under the cursor.
+
+                                                *:NippySummary*
+:NippySummary [name]    Request an explicit torchinfo summary. With no
+                        argument, use the chain under the cursor.
+
+                                                *:NippyOpenOutput*
+:NippyOpenOutput        Open complete retained output for the current cell in
+                        a read-only scratch buffer.
+
+                                                *:NippyClearCell*
+:NippyClearCell         Clear current cell output and diagnostics.
+
+                                                *:NippyClearAll*
+:NippyClearAll          Clear all buffer output and diagnostics.
+
+=============================================================================
+5. Lua API                                                   *nippy-api*
+
+The `nippy` module exports these functions: >lua
+
+  require("nippy").setup(options)
+  require("nippy").attach(bufnr)
+  require("nippy").detach(bufnr)
+  require("nippy").start(bufnr, callback)
+  require("nippy").stop(bufnr)
+  require("nippy").restart(bufnr, callback)
+  require("nippy").interrupt(bufnr)
+  require("nippy").run_cell(bufnr, row)
+  require("nippy").run_cell_advance(bufnr, row, winid)
+  require("nippy").run_above(bufnr, row)
+  require("nippy").run_all(bufnr)
+  require("nippy").restart_run_all(bufnr)
+  require("nippy").inspect(bufnr, expression)
+  require("nippy").summary(bufnr, expression)
+  require("nippy").open_output(bufnr, row)
+  require("nippy").clear_cell(bufnr, row)
+  require("nippy").clear_all(bufnr)
+  require("nippy").get_cells(bufnr)
+<
+Optional buffer, row, and window arguments default to the current context.
+Functions return a truthy value on accepted work or `nil, error` when an
+operation cannot start. Session callbacks receive `value, error`.
+
+=============================================================================
+6. Configuration                                   *nippy-configuration*
+
+This is the complete default configuration: >lua
+
+  require("nippy").setup({
+    python = nil,
+    pattern = "*.py",
+    session_scope = "buffer",
+
+    cells = {
+      marker = "^#%s*%%%%",
+    },
+
+    stale = {
+      mode = "prefix",
+      debounce_ms = 100,
+    },
+
+    limits = {
+      max_event_bytes = 256 * 1024,
+      max_cell_bytes = 1024 * 1024,
+      max_traceback_bytes = 256 * 1024,
+      max_retained_bytes = 8 * 1024 * 1024,
+    },
+
+    formatters = {
+      sympy = true,
+      pandas = "auto",
+      polars = "auto",
+      xarray = "auto",
+      torch = {
+        mode = "auto",
+        lovely = "auto",
+        statistics = "cpu-small",
+        statistics_max_elements = 100000,
+        values_max_elements = 32,
+      },
+      rich = false,
+    },
+
+    output = {
+      max_inline_lines = 20,
+      max_line_width = "window",
+      overflow = "truncate",
+      leftcol = true,
+      left_bar = "▌",
+      pad_background = true,
+      pad_extra = 1,
+      background = "auto",
+      highlights = nil,
+      stale_marker = "stale",
+    },
+  })
+<
+                                                         *nippy-python-option*
+`python` ~
+    An executable string, argv-style command list, or function(bufnr)
+    returning either. `nil` uses automatic discovery. See |nippy-python|.
+
+`pattern` ~
+    A non-empty Neovim glob. Only Python buffers whose names match it attach.
+
+`session_scope` ~
+    Must be `"buffer"`. Project-scoped sessions are not part of the MVP.
+
+`cells.marker` ~
+    A non-empty Lua pattern matching cell marker lines.
+
+`stale.mode` ~
+    Must be `"prefix"`. Earlier source changes make later output stale.
+
+`stale.debounce_ms` ~
+    Buffer hash debounce from 0 through 10000 milliseconds. Execution always
+    flushes source hashes synchronously.
+
+`limits.max_event_bytes` ~
+    Maximum retained bytes contributed by one event.
+
+`limits.max_cell_bytes` ~
+    Maximum retained output bytes for one cell.
+
+`limits.max_traceback_bytes` ~
+    Maximum retained traceback bytes for one exception.
+
+`limits.max_retained_bytes` ~
+    Maximum retained output bytes across one buffer. Oldest cell output is
+    evicted first. Every limit must be an integer of at least 64.
+
+`output.max_inline_lines` ~
+    Positive maximum number of virtual output rows. Truncated blocks refer to
+    |:NippyOpenOutput|.
+
+`output.max_line_width` ~
+    `"window"` or a positive display-column limit.
+
+`output.overflow` ~
+    `"truncate"` or `"scroll"`, matching Neovim virtual-line overflow.
+
+`output.leftcol` ~
+    Whether virtual lines use the leftmost text column.
+
+`output.left_bar` ~
+    String prepended to each output row. The default is `▌`.
+
+`output.pad_background` ~
+    Pad rows to a common display width for a continuous background.
+
+`output.pad_extra` ~
+    Extra trailing display columns, clamped from 0 through 16.
+
+`output.background` ~
+    `"auto"` derives a subtle background from Normal. `false` disables the
+    derived background while retaining semantic highlight groups.
+
+`output.highlights` ~
+    A group name for every normal output kind, or a table with `all`, `error`,
+    `warn`, `hint`, `info`, and `stale` overrides.
+
+`output.stale_marker` ~
+    Text used by stale-output rendering.
+
+Unknown keys and invalid values are rejected during setup.
+
+=============================================================================
+7. Inspection and formatters                         *nippy-formatters*
+
+|:NippyInspect| accepts only a Python identifier or dotted attribute chain.
+Calls, indexing, operators, comprehensions, and assignments are rejected.
+Attribute access may still invoke user-defined Python behavior; this is a
+syntax safety rule, not a sandbox.
+
+The optional formatter values `true`, `false`, and `"auto"` enable, disable,
+or lazily discover SymPy, Pandas, Polars, and Xarray support. SymPy defaults
+to `true`. A broken optional formatter is isolated from normal execution.
+
+`formatters.torch.mode` is one of `"auto"`, `"cheap"`, `"lovely"`, or
+`"native"`. The cheap path reads shape, dtype, device, layout, gradient, and
+related metadata without reductions or device synchronization.
+
+`formatters.torch.lovely` accepts `true`, `false`, or `"auto"`.
+
+`formatters.torch.statistics` is `"never"`, `"small"`, `"cpu-small"`, or
+`"always"`. Statistics can perform reductions and synchronize accelerators.
+The element thresholds bound statistics and displayed values.
+
+|:NippySummary| uses optional torchinfo explicitly. It does not guess model
+input and does not perform a forward pass.
+
+Rendering width and height are derived from the source window and sent as
+hints. Temporary third-party display settings are restored after formatting.
+
+=============================================================================
+8. Output and stale state                                *nippy-output*
+
+Output uses virtual lines below the source cell and never changes file text.
+Rows preserve event order. Execution counts appear in result headers.
+
+A fresh output snapshot records the exact cell hash, its upstream prefix hash,
+and the helper session epoch. Nippy uses these labels when it is not fresh:
+
+`edited` ~
+    The cell source differs from the executed snapshot.
+
+`upstream changed` ~
+    An earlier cell differs from the executed prefix.
+
+`previous session` ~
+    Output belongs to an earlier helper process.
+
+`running` ~
+    A rerun is active. Existing output remains visible and dimmed.
+
+Reverting source can restore freshness when both hashes match. Rerunning one
+cell only refreshes state justified by that execution snapshot.
+
+Structured frames in the active cell become Neovim diagnostics. Full
+tracebacks retain imported-module and older IPython frames. Clear commands
+remove diagnostics together with output.
+
+Inline lines and retained bytes are bounded independently. Truncation is
+explicit. The protocol rejects any encoded record larger than 1 MiB before
+JSON decoding.
+
+=============================================================================
+9. Python environments                                    *nippy-python*
+
+Interpreter selection order:
+
+  1. The configured `python` value or function result.
+  2. `$VIRTUAL_ENV/bin/python`.
+  3. `.venv/bin/python` under the detected project root.
+  4. `python3`.
+  5. `python`.
+
+A configured value may be an executable string or an argv-style list. Nippy
+resolves the list's first item and appends its `-c` or `-m` arguments without
+shell parsing. A resolver function may return either form.
+
+The working directory is the closest ancestor marked by `.git`,
+`pyproject.toml`, `setup.cfg`, `setup.py`, or `requirements.txt`. With no
+marker, Nippy uses the source file's directory.
+
+To use a virtual environment, activate it before starting Neovim, place it at
+`.venv`, or configure an explicit interpreter: >lua
+
+  require("nippy").setup({
+    python = "/path/to/project/.venv/bin/python",
+  })
+<
+Verify the same executable outside Neovim: >sh
+
+  /path/to/project/.venv/bin/python -c \
+    'import IPython; print(IPython.__version__)'
+<
+Changing `g:python3_host_prog` does not select Nippy's helper interpreter.
+Nippy is not a Python remote plugin.
+
+On Linux, Bubblewrap can expose the host filesystem read-only while retaining
+an isolated writable `/tmp`: >lua
+
+  local python = vim.fn.exepath("python3")
+  assert(python ~= "", "python3 not found")
+
+  require("nippy").setup({
+    python = {
+      "bwrap",
+      "--die-with-parent",
+      "--ro-bind", "/", "/",
+      "--dev", "/dev",
+      "--proc", "/proc",
+      "--tmpfs", "/tmp",
+      python,
+    },
+  })
+<
+Add `"--unshare-net"` before `python` to remove network access. The wrapper
+must preserve file descriptor 3 and forward signals. Nippy does not validate
+its policy; Python can access every file, device, and service it exposes.
+
+A startup error normally means the selected executable is missing, cannot
+import IPython, or cannot import the bundled `nippy_helper`. Nippy reports
+preflight stderr in the error notification. An unexpected helper exit retains
+old output as `previous session`; it does not rerun code automatically.
+
+=============================================================================
+10. Security                                           *nippy-security*
+
+By default, Nippy executes Python with the user's normal privileges. Nippy
+does not create or validate a sandbox. Only execute trusted code unless an
+external isolation command has been configured and verified.
+
+Opening a Python file only attaches metadata. It never starts execution, and
+there is no run-on-save setting. Execution, inspection, and summary operations
+require an explicit command or Lua call.
+
+Protocol requests and events are versioned, type checked, associated with
+request IDs, and bounded. These checks prevent accidental stream corruption;
+they do not make executed Python safe.
+
+=============================================================================
+11. Limitations                                     *nippy-limitations*
+
+- Reliable interruption requires Unix signals and is unavailable on Windows.
+- `input()` is unsupported.
+- Rich media, persisted outputs, and mutable display IDs are not implemented.
+- Output from background threads after completion may be ignored.
+- Markdown cell annotations have no special rendering or execution behavior.
+- One helper and one queue belong to each attached buffer.
+
+=============================================================================
+
+vim:tw=78:ts=8:noet:ft=help:norl:

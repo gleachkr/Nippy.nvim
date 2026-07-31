@@ -1,0 +1,19 @@
+{
+  "protocol": 1,
+  "request_id": 18,
+  "event": "error",
+  "sequence": 1,
+  "status": "error",
+  "exception_type": "KeyError",
+  "message": "'loss'",
+  "frames": [
+    {
+      "filename": "/tmp/example.py",
+      "line": 2,
+      "column": 8,
+      "function": "<module>",
+      "source": "loss = result['loss']"
+    }
+  ],
+  "traceback_text": "Traceback (most recent call last):\nKeyError: 'loss'"
+}
