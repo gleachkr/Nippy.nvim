@@ -5,6 +5,7 @@ local highlights = require("nippy.highlights")
 local session = require("nippy.session")
 
 local cases = {}
+local uv = vim.uv or vim.loop
 
 local function make_buffer(path)
   local bufnr = vim.api.nvim_create_buf(false, true)
@@ -28,8 +29,14 @@ local function write_executable(path, lines)
   assert(vim.fn.setfperm(path, "rwx------") == 1)
 end
 
+local function temporary_directory()
+  local path = vim.fn.tempname()
+  assert(vim.fn.mkdir(path, "p") == 1)
+  return assert(uv.fs_realpath(path))
+end
+
 function cases.test_working_directory_uses_project_then_file_directory()
-  local temporary = vim.fn.tempname()
+  local temporary = temporary_directory()
   local project = temporary .. "/project"
   local nested = project .. "/src"
   vim.fn.mkdir(nested, "p")
@@ -48,7 +55,7 @@ function cases.test_working_directory_uses_project_then_file_directory()
 end
 
 function cases.test_interpreter_resolution_order_and_callback()
-  local temporary = vim.fn.tempname()
+  local temporary = temporary_directory()
   local project = temporary .. "/project"
   local virtual = temporary .. "/virtual"
   vim.fn.mkdir(project .. "/.venv/bin", "p")
@@ -100,9 +107,8 @@ function cases.test_interpreter_resolution_order_and_callback()
 end
 
 function cases.test_start_reports_failed_ipython_preflight()
-  local temporary = vim.fn.tempname()
+  local temporary = temporary_directory()
   local fake_python = temporary .. "/python"
-  vim.fn.mkdir(temporary, "p")
   write_executable(fake_python, {
     "#!/bin/sh",
     "echo 'IPython import failed' >&2",
@@ -126,9 +132,8 @@ function cases.test_start_reports_failed_ipython_preflight()
 end
 
 function cases.test_unknown_request_id_stops_a_malformed_helper()
-  local temporary = vim.fn.tempname()
+  local temporary = temporary_directory()
   local fake_python = temporary .. "/python"
-  vim.fn.mkdir(temporary, "p")
   write_executable(fake_python, {
     "#!/bin/sh",
     'if [ "$1" = "-c" ]; then exit 0; fi',
@@ -161,8 +166,7 @@ function cases.test_unknown_request_id_stops_a_malformed_helper()
 end
 
 function cases.test_real_helper_executes_crashes_and_restarts_cleanly()
-  local temporary = vim.fn.tempname()
-  vim.fn.mkdir(temporary, "p")
+  local temporary = temporary_directory()
   local bufnr = make_buffer(temporary .. "/notebook.py")
   local python = vim.fn.exepath("python")
   assert(python ~= "")

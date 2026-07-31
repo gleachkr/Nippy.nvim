@@ -18,8 +18,8 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
-            neovim: v0.10.4
-            python: "3.10"
+            neovim: v0.11.5
+            python: "3.11"
             ipython: "ipython>=8,<9"
           - os: ubuntu-latest
             neovim: v0.11.5
@@ -30,8 +30,8 @@ jobs:
             python: "3.14"
             ipython: "ipython>=9,<10"
           - os: macos-latest
-            neovim: v0.10.4
-            python: "3.10"
+            neovim: v0.11.5
+            python: "3.11"
             ipython: "ipython>=8,<9"
           - os: macos-latest
             neovim: v0.11.5

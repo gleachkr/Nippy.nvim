@@ -7,7 +7,7 @@ Nippy is a text-first IPython notebook environment for ordinary Python files.
 It recognizes `# %%` cells and displays output with virtual lines. Source
 files remain ordinary `.py` files and are never modified by output rendering.
 
-Nippy requires Neovim 0.10 through 0.12, Python 3.10 through 3.14, and IPython
+Nippy requires Neovim 0.11 through 0.12, Python 3.11 through 3.14, and IPython
 8 or 9. Linux and macOS are supported. See |nippy-limitations|.
 
 =============================================================================
