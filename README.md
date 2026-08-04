@@ -1,5 +1,7 @@
 # nippy.nvim
 
+<img width="1200" height="720" alt="demo" src="https://github.com/user-attachments/assets/c63e768b-fc25-4f7c-be58-c849e281f2e1" />
+
 Nippy is a tiny IPython notebook environment for Neovim. It executes
 `# %%` cells from ordinary Python files and renders output as virtual lines.
 
